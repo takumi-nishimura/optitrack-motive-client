@@ -62,13 +62,13 @@ with OptiTrackClient(
 
 ### Multicastの受信を確認する
 
-対象のRigid BodyをMotiveで追跡した状態で，リポジトリのルートから[検証スクリプト](examples/verify_multicast.py)を実行する．IPアドレスとSDKのパスは実環境に合わせて置き換える．
+インストールすると，`optitrack-verify-multicast` コマンドが使える．`pip` でインストールした場合はそのPython環境を有効にし，`uv add` で追加した場合はコマンドの先頭に `uv run` を付ける．対象のRigid BodyをMotiveで追跡した状態で，IPアドレスとSDKのパスを実環境に合わせて実行する．
 
 ```sh
-uv run python examples/verify_multicast.py 192.168.1.100 192.168.1.101 --sdk-path "/path/to/NatNetSDK/Samples/PythonClient" --timeout 5
+optitrack-verify-multicast 192.168.1.100 192.168.1.101 --sdk-path "/path/to/NatNetSDK/Samples/PythonClient" --timeout 5
 ```
 
-スクリプトはMulticastで受信したフレームに追跡中のRigid Bodyが含まれると `PASS` を表示する．フレームが届かない場合は受信インターフェースとUDP `1511` の通信許可を確認し，フレームだけ届く場合はMotiveで剛体の追跡状態と配信設定を確認する．詳細は[NatNet SDKガイドのトラブルシューティング](docs/natnet-sdk-guide.md#受信できないときの確認箇所)を参照する．
+コマンドはMulticastで受信したフレームに追跡中のRigid Bodyが含まれると `PASS` を表示する．フレームが届かない場合は受信インターフェースとUDP `1511` の通信許可を確認し，フレームだけ届く場合はMotiveで剛体の追跡状態と配信設定を確認する．詳細は[NatNet SDKガイドのトラブルシューティング](docs/natnet-sdk-guide.md#受信できないときの確認箇所)を参照する．
 
 ## GUI・制御ループで使う
 

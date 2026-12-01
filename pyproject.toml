@@ -6,6 +6,9 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []
 
+[project.scripts]
+optitrack-verify-multicast = "optitrack_motive_client._verify_multicast:main"
+
 [dependency-groups]
 dora = [
     "dora-rs==0.5.0",
