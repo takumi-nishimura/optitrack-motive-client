@@ -12,13 +12,18 @@ uv add git+https://github.com/takumi-nishimura/optitrack-motive-client.git
 
 ## NatNet SDKを登録する
 
-[OptiTrackの利用条件](https://www.optitrack.com/about/legal/eula)を確認し，[アキュイティーのNatNet SDK配布ページ](https://www.acuity-inc.co.jp/support/download/820/)からWindows版のZIPを取得する．ラッパーはこのZIPに収録されているPythonファイルを使う．アプリのプロジェクトディレクトリで，取得したZIPを指定する．
+[OptiTrackの利用条件](https://www.optitrack.com/about/legal/eula)を確認し，[アキュイティーのNatNet SDK配布ページ](https://www.acuity-inc.co.jp/support/download/820/)からWindows版のZIPを取得する．ZIPは展開せず，ダウンロード先に置いたままでよい．
+
+ターミナルで，ライブラリを追加したアプリのプロジェクトディレクトリに移動する．以下は，ホームディレクトリの `Downloads/` にZIPを保存した場合の例である．保存先が異なる場合は `--from-zip` に実際のパスを渡す．
 
 ```sh
-uv run optitrack-setup --from-zip "/path/to/NatNet_SDK_4.5.1_windows.zip"
+cd "/path/to/my-app"
+uv run optitrack-setup --from-zip "$HOME/Downloads/NatNet_SDK_4.5.1_windows.zip"
 ```
 
-`pip` でインストールした場合は，そのPython環境を有効にして `uv run` を省く．`--version` の既定値は `latest` で，ラッパーが確認した範囲の最新版（現在は4.5.1）を指す．4.5.0を使う場合は，4.5.0のZIPを取得して `--version 4.5.0` を付ける．コマンドは指定された版のZIPとSHA-256を照合し，必要なPythonファイルとライセンスを `.optitrack/` に展開して版とSHA-256を記録する．登録後は，次にセットアップを実行するまで同じSDKを使う．
+`pip` でインストールした場合は，そのPython環境を有効にして `uv run` を省く．`--version` の既定値は `latest` で，ラッパーが確認した範囲の最新版（現在は4.5.1）を指す．4.5.0を使う場合は，4.5.0のZIPを取得して `--version 4.5.0` を付ける．
+
+セットアップはZIPのSHA-256を照合し，必要なPythonファイルとライセンスをアプリ内の `.optitrack/<ZIPのSHA-256>/` に展開する．使用する版とSHA-256は `.optitrack/sdk.json` に記録される．登録後は元のZIPを移動しても，次にセットアップを実行するまで同じSDKを使える．
 
 `OptiTrackClient` と検証コマンドは，既定で現在の作業ディレクトリに登録されたSDKを使う．別のディレクトリから起動するアプリは `project_dir`，検証コマンドは `--project-dir` でアプリのディレクトリを指定できる．展開済みSDKを直接使う場合は，`sdk_path` または `--sdk-path` に `NatNetSDK` のルートか `Samples/PythonClient` を渡すと登録より優先される．MotiveとPCの設定は[NatNet SDKガイド](docs/natnet-sdk-guide.md)を参照する．
 
