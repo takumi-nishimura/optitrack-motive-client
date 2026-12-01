@@ -10,11 +10,11 @@ Python 3.12以降の環境で使用する．配布タグがある場合は，利
 uv add git+https://github.com/takumi-nishimura/optitrack-motive-client.git
 ```
 
-[公式配布ページ](https://www.acuity-inc.co.jp/support/download/820/)からNatNet SDK 4.5.1を取得する．`sdk_path` には，`NatNetClient.py`，`DataDescriptions.py`，`MoCapData.py` がある `NatNetSDK/Samples/PythonClient/` を指定する．MotiveとPCの設定は[NatNet SDKガイド](docs/natnet-sdk-guide.md)を参照する．
+[公式配布ページ](https://www.acuity-inc.co.jp/support/download/820/)からNatNet SDK 4.5.1を取得する．利用するアプリごとにSDKの場所を決め，`OptiTrackClient` の必須引数 `sdk_path` に渡す．指定するのは，`NatNetClient.py`，`DataDescriptions.py`，`MoCapData.py` がある `NatNetSDK/Samples/PythonClient/` である．アプリの設定ファイルや起動引数で管理してもよい．MotiveとPCの設定は[NatNet SDKガイド](docs/natnet-sdk-guide.md)を参照する．
 
-## PythonでRigid Bodyを受け取る
+## UnicastでRigid Bodyを受け取る
 
-Motiveの **Transmission Type** を **Unicast** に設定する．2つのIPアドレスには，実際のMotive PCと受信PCのIPv4アドレスを指定する．
+Unicastはラッパーの既定の接続方式である．Motiveの **Transmission Type** を **Unicast** に設定する．2つのIPアドレスには，実際のMotive PCと受信PCのIPv4アドレスを指定する．
 
 ```python
 from optitrack_motive_client import OptiTrackClient
@@ -30,7 +30,45 @@ with OptiTrackClient(
             print(body.id, body.position_xyz, body.orientation_xyzw)
 ```
 
-Multicastを使う場合は，MotiveをMulticastに切り替え，同じコンストラクターに `transport="multicast"` を渡す．グループとポートはSDKの既定値を使う．Multicastデータを受信できるかは[検証スクリプト](examples/verify_multicast.py)で確認できる．
+## MulticastでRigid Bodyを受け取る
+
+記録PCと可視化PCなどで同じ配信を受けるには，MotiveをMulticastに切り替え，各受信アプリで `transport="multicast"` を指定する．ラッパーは受信側のインターフェースでMulticastグループに参加する．フレームはUnicastと同じ `read_frame()` と `latest_frame()` で読める．
+
+Motiveの **Application Settings → Streaming** で次のように設定する．グループアドレスとポートには，ラッパーが使用するNatNet SDKの既定値を指定する．[OptiTrack公式の配信設定](https://docs.optitrack.com/motive/data-streaming#natnet-settings)
+
+| Motiveの項目 | 設定 |
+| --- | --- |
+| Enable / Rigid Bodies | いずれもオン |
+| Local Interface | 受信PCと同じLANにつながるMotive PC側のインターフェース |
+| Transmission Type | Multicast |
+| Multicast Interface | `239.255.42.99` |
+| Data Port / Command Port | UDP `1511` / `1510` |
+| Multicast as Broadcast | オフ |
+
+`server_ip` にはMotive PCの配信用IPv4アドレスを，`client_ip` にはグループに参加する受信PCのIPv4アドレスを渡す．同じLANでUnicastから切り替える場合は，両方のIPアドレスをそのまま使える．`239.255.42.99` はMotiveの **Multicast Interface** に設定するグループアドレスである．
+
+```python
+from optitrack_motive_client import OptiTrackClient
+
+with OptiTrackClient(
+    server_ip="192.168.1.100",
+    client_ip="192.168.1.101",
+    sdk_path="/path/to/NatNetSDK/Samples/PythonClient",
+    transport="multicast",
+) as client:
+    frame = client.read_frame(timeout=5)
+    print(frame.frame_number, frame.rigid_bodies)
+```
+
+### Multicastの受信を確認する
+
+対象のRigid BodyをMotiveで追跡した状態で，リポジトリのルートから[検証スクリプト](examples/verify_multicast.py)を実行する．IPアドレスとSDKのパスは実環境に合わせて置き換える．
+
+```sh
+uv run python examples/verify_multicast.py 192.168.1.100 192.168.1.101 --sdk-path "/path/to/NatNetSDK/Samples/PythonClient" --timeout 5
+```
+
+スクリプトはMulticastで受信したフレームに追跡中のRigid Bodyが含まれると `PASS` を表示する．フレームが届かない場合は受信インターフェースとUDP `1511` の通信許可を確認し，フレームだけ届く場合はMotiveで剛体の追跡状態と配信設定を確認する．詳細は[NatNet SDKガイドのトラブルシューティング](docs/natnet-sdk-guide.md#受信できないときの確認箇所)を参照する．
 
 ## GUI・制御ループで使う
 
