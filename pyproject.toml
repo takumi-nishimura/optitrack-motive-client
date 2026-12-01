@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.scripts]
+optitrack-setup = "optitrack_motive_client._setup:main"
 optitrack-verify-multicast = "optitrack_motive_client._verify_multicast:main"
 
 [dependency-groups]

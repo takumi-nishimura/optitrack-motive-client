@@ -7,13 +7,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Print tracked NatNet rigid bodies")
     parser.add_argument("server_ip", help="Motive PC IPv4 address")
     parser.add_argument("client_ip", help="Receiving interface IPv4 address")
-    parser.add_argument("--sdk-path", required=True, help="SDK Samples/PythonClient directory")
+    parser.add_argument("--sdk-path", help="Override the registered SDK with an extracted SDK directory")
+    parser.add_argument("--project-dir", help="App project directory (default: current directory)")
     parser.add_argument("--transport", choices=("unicast", "multicast"), default="unicast")
     args = parser.parse_args()
 
     try:
         with OptiTrackClient(
-            args.server_ip, args.client_ip, sdk_path=args.sdk_path, transport=args.transport
+            args.server_ip, args.client_ip,
+            sdk_path=args.sdk_path, project_dir=args.project_dir, transport=args.transport,
         ) as client:
             frame = client.read_frame(timeout=5)
             while True:

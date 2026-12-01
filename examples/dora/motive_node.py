@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pyarrow as pa
 from dora import Node
@@ -37,7 +38,11 @@ def main():
     last_sequence = None
 
     with OptiTrackClient(
-        server_ip, client_ip, sdk_path=os.environ["MOTIVE_SDK_PATH"], transport=transport
+        server_ip,
+        client_ip,
+        sdk_path=os.environ.get("MOTIVE_SDK_PATH"),
+        project_dir=Path(__file__).resolve().parents[2],
+        transport=transport,
     ) as client:
         for event in node:
             if event["type"] == "STOP":

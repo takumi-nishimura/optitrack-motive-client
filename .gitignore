@@ -1,4 +1,5 @@
 .venv/
+/.optitrack/
 __pycache__/
 *.py[cod]
 dist/

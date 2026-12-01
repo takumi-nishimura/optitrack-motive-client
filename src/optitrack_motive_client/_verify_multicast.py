@@ -1,6 +1,7 @@
 import argparse
 import math
 import sys
+from pathlib import Path
 from time import monotonic
 
 from .client import OptiTrackClient
@@ -10,7 +11,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Verify NatNet Multicast Rigid Body reception")
     parser.add_argument("server_ip", help="Motive PC IPv4 address")
     parser.add_argument("client_ip", help="Receiving interface IPv4 address")
-    parser.add_argument("--sdk-path", required=True, help="SDK Samples/PythonClient directory")
+    parser.add_argument("--sdk-path", type=Path, help="Override the registered SDK with an extracted SDK directory")
+    parser.add_argument("--project-dir", type=Path, help="App project directory (default: current directory)")
     parser.add_argument("--timeout", type=float, default=5.0, help="Frame wait time in seconds")
     args = parser.parse_args()
     if not math.isfinite(args.timeout) or args.timeout <= 0:
@@ -18,7 +20,7 @@ def main() -> int:
 
     try:
         with OptiTrackClient(
-            args.server_ip, args.client_ip, sdk_path=args.sdk_path, transport="multicast"
+            args.server_ip, args.client_ip, sdk_path=args.sdk_path, project_dir=args.project_dir, transport="multicast"
         ) as client:
             deadline = monotonic() + args.timeout
             sequence = None
@@ -32,6 +34,8 @@ def main() -> int:
                     if body.tracking_valid:
                         print(f"PASS: multicast data frame={frame.frame_number}, tracked rigid_body_id={body.id}")
                         return 0
+    except (FileNotFoundError, ValueError) as error:
+        parser.exit(1, f"{parser.prog}: {error}\n")
     except KeyboardInterrupt:
         return 130
 

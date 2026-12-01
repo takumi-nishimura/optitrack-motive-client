@@ -10,7 +10,17 @@ Python 3.12以降の環境で使用する．配布タグがある場合は，利
 uv add git+https://github.com/takumi-nishimura/optitrack-motive-client.git
 ```
 
-[公式配布ページ](https://www.acuity-inc.co.jp/support/download/820/)からNatNet SDK 4.5.1を取得する．利用するアプリごとにSDKの場所を決め，`OptiTrackClient` の必須引数 `sdk_path` に渡す．指定するのは，`NatNetClient.py`，`DataDescriptions.py`，`MoCapData.py` がある `NatNetSDK/Samples/PythonClient/` である．アプリの設定ファイルや起動引数で管理してもよい．MotiveとPCの設定は[NatNet SDKガイド](docs/natnet-sdk-guide.md)を参照する．
+## NatNet SDKを登録する
+
+[OptiTrackの利用条件](https://www.optitrack.com/about/legal/eula)を確認し，[アキュイティーのNatNet SDK配布ページ](https://www.acuity-inc.co.jp/support/download/820/)からWindows版のZIPを取得する．ラッパーはこのZIPに収録されているPythonファイルを使う．アプリのプロジェクトディレクトリで，取得したZIPを指定する．
+
+```sh
+uv run optitrack-setup --from-zip "/path/to/NatNet_SDK_4.5.1_windows.zip"
+```
+
+`pip` でインストールした場合は，そのPython環境を有効にして `uv run` を省く．`--version` の既定値は `latest` で，ラッパーが確認した範囲の最新版（現在は4.5.1）を指す．4.5.0を使う場合は，4.5.0のZIPを取得して `--version 4.5.0` を付ける．コマンドは指定された版のZIPとSHA-256を照合し，必要なPythonファイルとライセンスを `.optitrack/` に展開して版とSHA-256を記録する．登録後は，次にセットアップを実行するまで同じSDKを使う．
+
+`OptiTrackClient` と検証コマンドは，既定で現在の作業ディレクトリに登録されたSDKを使う．別のディレクトリから起動するアプリは `project_dir`，検証コマンドは `--project-dir` でアプリのディレクトリを指定できる．展開済みSDKを直接使う場合は，`sdk_path` または `--sdk-path` に `NatNetSDK` のルートか `Samples/PythonClient` を渡すと登録より優先される．MotiveとPCの設定は[NatNet SDKガイド](docs/natnet-sdk-guide.md)を参照する．
 
 ## UnicastでRigid Bodyを受け取る
 
@@ -22,7 +32,6 @@ from optitrack_motive_client import OptiTrackClient
 with OptiTrackClient(
     "192.168.1.100",
     "192.168.1.101",
-    sdk_path="/path/to/NatNetSDK/Samples/PythonClient",
 ) as client:
     frame = client.read_frame(timeout=5)
     for body in frame.rigid_bodies.values():
@@ -53,7 +62,6 @@ from optitrack_motive_client import OptiTrackClient
 with OptiTrackClient(
     server_ip="192.168.1.100",
     client_ip="192.168.1.101",
-    sdk_path="/path/to/NatNetSDK/Samples/PythonClient",
     transport="multicast",
 ) as client:
     frame = client.read_frame(timeout=5)
@@ -62,10 +70,10 @@ with OptiTrackClient(
 
 ### Multicastの受信を確認する
 
-インストールすると，`optitrack-verify-multicast` コマンドが使える．`pip` でインストールした場合はそのPython環境を有効にし，`uv add` で追加した場合はコマンドの先頭に `uv run` を付ける．対象のRigid BodyをMotiveで追跡した状態で，IPアドレスとSDKのパスを実環境に合わせて実行する．
+SDKを登録したプロジェクトディレクトリで，`optitrack-verify-multicast` を実行する．`pip` でインストールした場合はそのPython環境を有効にし，`uv add` で追加した場合はコマンドの先頭に `uv run` を付ける．対象のRigid BodyをMotiveで追跡した状態で，IPアドレスを実環境に合わせて実行する．
 
 ```sh
-optitrack-verify-multicast 192.168.1.100 192.168.1.101 --sdk-path "/path/to/NatNetSDK/Samples/PythonClient" --timeout 5
+optitrack-verify-multicast 192.168.1.100 192.168.1.101 --timeout 5
 ```
 
 コマンドはMulticastで受信したフレームに追跡中のRigid Bodyが含まれると `PASS` を表示する．フレームが届かない場合は受信インターフェースとUDP `1511` の通信許可を確認し，フレームだけ届く場合はMotiveで剛体の追跡状態と配信設定を確認する．詳細は[NatNet SDKガイドのトラブルシューティング](docs/natnet-sdk-guide.md#受信できないときの確認箇所)を参照する．

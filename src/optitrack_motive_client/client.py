@@ -9,6 +9,7 @@ from types import MappingProxyType
 from typing import Any, Literal
 
 from ._natnet import load_client, stop_client
+from ._sdk import registered_sdk_path
 from .frame import Frame, RigidBody
 
 
@@ -20,7 +21,8 @@ class OptiTrackClient:
         server_ip: str,
         client_ip: str,
         *,
-        sdk_path: str | Path,
+        sdk_path: str | Path | None = None,
+        project_dir: str | Path | None = None,
         transport: Literal["unicast", "multicast"] = "unicast",
     ) -> None:
         if transport not in ("unicast", "multicast"):
@@ -30,7 +32,8 @@ class OptiTrackClient:
         if local.is_unspecified or local.is_multicast:
             raise ValueError("client_ip must identify a local IPv4 interface")
         self._client_ip = str(local)
-        self._sdk_path = Path(sdk_path).expanduser().resolve()
+        self._sdk_path = Path(sdk_path).expanduser().resolve() if sdk_path is not None else None
+        self._project_dir = Path(project_dir).expanduser().resolve() if project_dir is not None else Path.cwd()
         self._transport = transport
         self._lifecycle = Lock()
         self._updated = Condition()
@@ -44,7 +47,8 @@ class OptiTrackClient:
             with self._updated:
                 if self._started or self._closed:
                     raise RuntimeError("Use a new OptiTrackClient for another session")
-            client = load_client(self._sdk_path)
+            sdk_path = self._sdk_path if self._sdk_path is not None else registered_sdk_path(self._project_dir)
+            client = load_client(sdk_path)
             client.set_server_address(self._server_ip)
             client.set_client_address(self._client_ip)
             client.set_use_multicast(self._transport == "multicast")

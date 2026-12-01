@@ -7,12 +7,16 @@ from time import monotonic
 from types import ModuleType
 from typing import Any
 
+from ._sdk import SDK_MODULES
+
 _log = logging.getLogger(__name__)
 
 
 def load_client(sdk_path: Path) -> Any:
-    required = ("DataDescriptions", "MoCapData", "NatNetClient")
-    missing = [f"{name}.py" for name in required if not (sdk_path / f"{name}.py").is_file()]
+    python_client_dir = sdk_path / "Samples" / "PythonClient"
+    if not (sdk_path / "NatNetClient.py").is_file() and python_client_dir.is_dir():
+        sdk_path = python_client_dir
+    missing = [f"{name}.py" for name in SDK_MODULES if not (sdk_path / f"{name}.py").is_file()]
     if missing:
         raise FileNotFoundError(f"Missing NatNet SDK files in {sdk_path}: {', '.join(missing)}")
 
@@ -29,15 +33,17 @@ def load_client(sdk_path: Path) -> Any:
         if _log.isEnabledFor(logging.DEBUG):
             _log.debug("%s", sep.join(map(str, values)).rstrip())
 
-    for name in required:
-        spec = importlib.util.spec_from_file_location(f"_optitrack_sdk_{name}", sdk_path / f"{name}.py")
+    for name in SDK_MODULES:
+        source_path = sdk_path / f"{name}.py"
+        spec = importlib.util.spec_from_file_location(f"_optitrack_sdk_{name}", source_path)
         if spec is None or spec.loader is None:
             raise ImportError(f"Could not load {name}.py from {sdk_path}")
         module = importlib.util.module_from_spec(spec)
         module.__dict__["__builtins__"] = dict(
             vars(builtins), __import__=import_sdk_dependency, print=log_sdk_output
         )
-        spec.loader.exec_module(module)
+        # Execute the source verified by SDK registration without consulting a bytecode cache.
+        exec(compile(source_path.read_bytes(), str(source_path), "exec"), module.__dict__)
         modules[name] = module
 
     return modules["NatNetClient"].NatNetClient()
