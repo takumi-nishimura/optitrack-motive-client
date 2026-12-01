@@ -1,0 +1,18 @@
+[project]
+name = "optitrack-motive-client"
+version = "0.1.0"
+description = "A Python client for receiving rigid bodies from OptiTrack Motive"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dora = [
+    "dora-rs==0.5.0",
+    "dora-rerun==0.5.0",
+    "pyarrow==23.0.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14"]
+build-backend = "uv_build"
