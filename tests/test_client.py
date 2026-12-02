@@ -103,3 +103,80 @@ class ClientTests(unittest.TestCase):
             client.start()
         self.stop.assert_called_once_with(self.sdk)
         self.assertIsNone(client.latest_frame())
+
+    def test_buffered_reads_preserve_order_and_independent_cursors(self):
+        client = self.make_client(frame_buffer_capacity=4)
+        client.start()
+        for number in (10, 11, 13):
+            self.sdk.new_frame_with_data_listener(payload(number))
+        batch = client.read_frames(after=0, timeout=0)
+        self.assertEqual([frame.sequence for frame in batch.frames], [1, 2, 3])
+        self.assertEqual([frame.frame_number for frame in batch.frames], [10, 11, 13])
+        self.assertEqual(batch.missed_frames, 0)
+        self.assertEqual(client.latest_frame(), batch.frames[-1])
+        self.assertEqual(client.read_frame(timeout=0), batch.frames[-1])
+        self.assertEqual(client.read_frames(after=1, timeout=0).frames, batch.frames[1:])
+        self.assertEqual(client.read_frames(after=0, timeout=0), batch)
+        with self.assertRaises(TimeoutError):
+            client.read_frames(after=3, timeout=0)
+
+    def test_buffer_reports_eviction_for_each_reader(self):
+        client = self.make_client(frame_buffer_capacity=2)
+        client.start()
+        for number in range(1, 5):
+            self.sdk.new_frame_with_data_listener(payload(number))
+        lagging = client.read_frames(after=0, timeout=0)
+        self.assertEqual([frame.sequence for frame in lagging.frames], [3, 4])
+        self.assertEqual(lagging.missed_frames, 2)
+        self.assertEqual(client.read_frames(after=2, timeout=0).missed_frames, 0)
+        caught_up = client.read_frames(after=3, timeout=0)
+        self.assertEqual([frame.sequence for frame in caught_up.frames], [4])
+        self.assertEqual(caught_up.missed_frames, 0)
+
+    def test_default_buffer_retains_only_latest_frame(self):
+        client = self.make_client()
+        client.start()
+        self.sdk.new_frame_with_data_listener(payload(1))
+        self.sdk.new_frame_with_data_listener(payload(2))
+        batch = client.read_frames(after=0, timeout=0)
+        self.assertEqual(batch.frames, (client.latest_frame(),))
+        self.assertEqual(batch.missed_frames, 1)
+
+    def test_buffered_read_validation(self):
+        for capacity in (0, -1, 1.5, True):
+            with self.subTest(capacity=capacity), self.assertRaises(ValueError):
+                self.make_client(frame_buffer_capacity=capacity)
+        client = self.make_client(frame_buffer_capacity=2)
+        with self.assertRaises(RuntimeError):
+            client.read_frames(after=0, timeout=0)
+        client.start()
+        for after in (-1, 0.5, True):
+            with self.subTest(after=after), self.assertRaises(ValueError):
+                client.read_frames(after=after, timeout=0)
+        with self.assertRaises(ValueError):
+            client.read_frames(after=0, timeout=float("nan"))
+        with self.assertRaises(TimeoutError):
+            client.read_frames(after=0, timeout=0)
+
+    def test_buffered_reader_unblocks_on_close(self):
+        client = self.make_client(frame_buffer_capacity=2)
+        client.start()
+        entered = Event()
+        errors = []
+
+        def read():
+            entered.set()
+            try:
+                client.read_frames(after=0, timeout=3)
+            except RuntimeError as error:
+                errors.append(error)
+
+        worker = Thread(target=read, daemon=True)
+        worker.start()
+        self.assertTrue(entered.wait(1))
+        client.close()
+        worker.join(1)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(errors), 1)
+        with self.assertRaises(RuntimeError):
+            client.read_frames(after=0, timeout=0)

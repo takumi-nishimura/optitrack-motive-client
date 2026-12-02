@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from collections import deque
 from ipaddress import IPv4Address
 from pathlib import Path
 from threading import Condition, Lock, current_thread
@@ -10,11 +11,11 @@ from typing import Any, Literal
 
 from ._natnet import load_client, stop_client
 from ._sdk import registered_sdk_path
-from .frame import Frame, RigidBody
+from .frame import Frame, FrameBatch, RigidBody
 
 
 class OptiTrackClient:
-    """Share the latest immutable Motive frame across application threads."""
+    """Share immutable Motive frames across application threads."""
 
     def __init__(
         self,
@@ -24,7 +25,10 @@ class OptiTrackClient:
         sdk_path: str | Path | None = None,
         project_dir: str | Path | None = None,
         transport: Literal["unicast", "multicast"] = "unicast",
+        frame_buffer_capacity: int = 1,
     ) -> None:
+        if type(frame_buffer_capacity) is not int or frame_buffer_capacity < 1:
+            raise ValueError("frame_buffer_capacity must be a positive integer")
         if transport not in ("unicast", "multicast"):
             raise ValueError(f"Unsupported transport: {transport}")
         self._server_ip = str(IPv4Address(server_ip))
@@ -39,6 +43,7 @@ class OptiTrackClient:
         self._updated = Condition()
         self._sdk_client: Any = None
         self._latest: Frame | None = None
+        self._frames: deque[Frame] = deque(maxlen=frame_buffer_capacity)
         self._started = False
         self._closed = False
 
@@ -94,6 +99,7 @@ class OptiTrackClient:
                 received_monotonic_ns=received_ns,
                 rigid_bodies=frozen_bodies,
             )
+            self._frames.append(self._latest)
             self._updated.notify_all()
 
     def latest_frame(self) -> Frame | None:
@@ -119,6 +125,35 @@ class OptiTrackClient:
                 raise RuntimeError("OptiTrackClient closed while waiting for a frame")
             return self._latest
 
+    def read_frames(self, *, after: int, timeout: float) -> FrameBatch:
+        """Read retained frames newer than a caller-owned sequence cursor.
+
+        Use after=0 to read from the beginning of this session. This read is
+        non-destructive: control and recording readers do not share a cursor.
+        missed_frames counts locally published frames that have been evicted
+        before this cursor could read them, not packets lost before publication.
+        """
+        if type(after) is not int or after < 0:
+            raise ValueError("after must be a non-negative integer sequence")
+        if not math.isfinite(timeout) or timeout < 0:
+            raise ValueError("timeout must be finite and non-negative")
+
+        def ready() -> bool:
+            return self._closed or (self._latest is not None and self._latest.sequence > after)
+
+        with self._updated:
+            if not self._started or self._closed:
+                raise RuntimeError("OptiTrackClient is not receiving")
+            if not self._updated.wait_for(ready, timeout):
+                raise TimeoutError("No new NatNet frame before the timeout")
+            if self._closed:
+                raise RuntimeError("OptiTrackClient closed while waiting for a frame")
+            frames = tuple(frame for frame in self._frames if frame.sequence > after)
+            return FrameBatch(
+                frames=frames,
+                missed_frames=max(0, frames[0].sequence - after - 1),
+            )
+
     def close(self) -> None:
         with self._lifecycle:
             self._close()
@@ -127,6 +162,7 @@ class OptiTrackClient:
         with self._updated:
             self._closed = True
             self._latest = None
+            self._frames.clear()
             self._updated.notify_all()
         if self._sdk_client is not None:
             stop_client(self._sdk_client)

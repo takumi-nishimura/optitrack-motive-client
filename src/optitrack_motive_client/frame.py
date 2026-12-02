@@ -17,3 +17,11 @@ class Frame:
     motive_timestamp_s: float
     received_monotonic_ns: int
     rigid_bodies: Mapping[int, RigidBody]
+
+
+@dataclass(frozen=True, slots=True)
+class FrameBatch:
+    """Retained frames in sequence order and the locally evicted count."""
+
+    frames: tuple[Frame, ...]
+    missed_frames: int

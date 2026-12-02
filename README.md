@@ -93,6 +93,31 @@ optitrack-verify-multicast 192.168.1.100 192.168.1.101 --timeout 5
 
 [Python単体の例](examples/receive_rigid_body.py)と[Doraで可視化する例](examples/dora/README.md)を同梱する．Unicast／Multicastの自動判定は，Motive実機で接続情報を照合する次の段階で扱う．
 
+## 連続フレームの記録
+
+制御用途には従来の `latest_frame()` を利用する．連続記録では，必要なフレーム数を見積もって `frame_buffer_capacity` を設定し，`read_frames(after=..., timeout=...)` で取得する．
+
+```python
+from optitrack_motive_client import OptiTrackClient
+
+with OptiTrackClient(
+    "192.168.1.100",
+    "192.168.1.101",
+    frame_buffer_capacity=1024,
+) as client:
+    cursor = 0
+    while True:
+        batch = client.read_frames(after=cursor, timeout=5)
+        if batch.missed_frames:
+            raise RuntimeError(f"Buffer overrun: {batch.missed_frames} frames")
+        for frame in batch.frames:
+            # Replace this with the recording sink.
+            print(frame.sequence, frame.frame_number, frame.motive_timestamp_s)
+        cursor = batch.frames[-1].sequence
+```
+
+この読み取りはバッファを消費しないため，制御と記録で独立した読み取り位置を持てる．バッファ容量の既定値は1で，満杯時は最も古いフレームを破棄する．`missed_frames` は指定したローカルの sequence より後で，読み取り前にバッファから脱落したフレーム数である．Motive側のフレーム番号の飛びやネットワーク・SDKでの受信前の欠損とは区別する．全フレームの保存を保証するAPIではないため，記録側では両方を監視し，試行の有効性を判断する．
+
 ## 開発
 
 ```sh
