@@ -1,4 +1,4 @@
 from .client import OptiTrackClient
-from .frame import Frame, RigidBody
+from .frame import Frame, FrameBatch, RigidBody
 
-__all__ = ["Frame", "OptiTrackClient", "RigidBody"]
+__all__ = ["Frame", "FrameBatch", "OptiTrackClient", "RigidBody"]
